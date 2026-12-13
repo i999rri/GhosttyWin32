@@ -203,7 +203,7 @@ WSL のペインは、Windows の擬似コンソールではなく Linux の pty
 
 ## libghostty actions
 
-libghostty asks the host to do things through actions, and of the 69 it defines, 60 do something here. Seven more are answered and deliberately do nothing, and two are not answered at all.
+libghostty asks the host to do things through actions, and of the 71 it defines, 60 do something here. Seven more are answered and deliberately do nothing, and four are not answered at all.
 
 Answering matters more than it looks: libghostty reports a refused action as not performed, and a key bound to it with upstream's `performable:` flag is then encoded for the shell instead. That is why the list below is "answered, does nothing" rather than "unhandled".
 
@@ -216,11 +216,13 @@ Answering matters more than it looks: libghostty reports a refused action as not
 | `SHOW_GTK_INSPECTOR` | Answered, does nothing. GTK-only, never sent here |
 | `SELECTION_CHANGED` | Not answered. Nothing in the host listens for a selection changing |
 | `EXPORT_TERMINAL_IO` | Not answered. Writing the terminal's I/O to a file, which needs a save dialog the host does not have |
+| `RESIZE_WINDOW` | Not answered. A program asking for a window size (`CSI 8 t`); libghostty only sends it with `vt-window-resize-allowed` on |
+| `SET_WINDOW_THEME` | Not answered. The window follows the Windows light/dark setting, not a theme the terminal asks for |
 
 <details>
 <summary>日本語</summary>
 
-libghostty は action という形で host に仕事を頼む。定義されている 69 個のうち、60 個がここで何かをする。7 個は答えるだけで意図的に何もせず、2 個は答えてもいない。
+libghostty は action という形で host に仕事を頼む。定義されている 71 個のうち、60 個がここで何かをする。7 個は答えるだけで意図的に何もせず、4 個は答えてもいない。
 
 答えるかどうかは見た目より重い。断った action は実行されなかったものとして扱われ、upstream の `performable:` を付けて割り当てたキーはシェル向けにエンコードされる。下の表が「未対応」ではなく「答えるが何もしない」になっているのはそのため。
 
@@ -233,6 +235,8 @@ libghostty は action という形で host に仕事を頼む。定義されて�
 | `SHOW_GTK_INSPECTOR` | 答えるが何もしない。GTK 専用で、ここには来ない |
 | `SELECTION_CHANGED` | 答えていない。選択範囲の変化を host 側で待っているものが無い |
 | `EXPORT_TERMINAL_IO` | 答えていない。端末の入出力をファイルに書き出すもので、この host が持っていない保存ダイアログが必要 |
+| `RESIZE_WINDOW` | 答えていない。プログラムがウインドウの大きさを求めるもの (`CSI 8 t`)。libghostty は `vt-window-resize-allowed` が on のときしか送らない |
+| `SET_WINDOW_THEME` | 答えていない。ウインドウは Windows のライト/ダークの設定に従っていて、端末が求めるテーマには従わない |
 
 </details>
 
