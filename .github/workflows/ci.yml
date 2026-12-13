@@ -23,7 +23,8 @@ jobs:
     # the v143 toolset the projects use. zig compiles the fork's C++
     # with the newest MSVC headers it finds, and the VS 2026 image's
     # STL refuses a clang older than Zig 0.16 bundles (STL1000).
-    runs-on: windows-2025
+    # windows-2025 is a VS 2026 image too; only windows-2022 is not.
+    runs-on: windows-2022
 
     steps:
       - name: Checkout GhosttyWin32
