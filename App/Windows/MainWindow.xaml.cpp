@@ -2297,11 +2297,13 @@ namespace winrt::GhosttyWin32::implementation
             // Soft reload: re-apply the config we already hold.
             // Runs on whichever thread called us — the ghostty handles
             // are stable, and ghostty_app_update_config is thread-safe
-            // on its own state. Capture `this` so the queued lambda
-            // reads m_ghosttyApp from the same MainWindow.
-            DispatcherQueue().TryEnqueue([this]() {
-                auto app = m_ghosttyApp->Handle();
-                auto cfg = m_ghosttyApp->ConfigHandle();
+            // on its own state. The window is held weakly so a reload
+            // queued just before it closes does nothing.
+            DispatcherQueue().TryEnqueue([weak = get_weak()]() {
+                auto self = weak.get();
+                if (!self) return;
+                auto app = self->m_ghosttyApp->Handle();
+                auto cfg = self->m_ghosttyApp->ConfigHandle();
                 if (app && cfg) ghostty_app_update_config(app, cfg);
             });
             return;
@@ -2311,27 +2313,38 @@ namespace winrt::GhosttyWin32::implementation
         // re-parse runs on a 4MB worker (same as ghostty::App::Create).
         // Result hand-off through the UI dispatcher matches the
         // CONFIG_CHANGE path.
-        struct ReloadCtx { MainWindow* mw; };
-        auto* ctx = new ReloadCtx{ this };
+        //
+        // The parse can outlast the window, so the worker holds it
+        // weakly and takes its dispatcher up front instead of asking
+        // the window for it later. A config parsed for a window that
+        // has closed is freed rather than handed over.
+        struct ReloadCtx {
+            winrt::weak_ref<MainWindow> window;
+            winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher{ nullptr };
+        };
+        auto* ctx = new ReloadCtx{ get_weak(), DispatcherQueue() };
         HANDLE hThread = CreateThread(nullptr, 4 * 1024 * 1024,
             [](LPVOID p) -> DWORD {
-                auto* c = static_cast<ReloadCtx*>(p);
-                auto mwLocal = c->mw;
-                delete c;
+                std::unique_ptr<ReloadCtx> c{ static_cast<ReloadCtx*>(p) };
                 ghostty_config_t newCfg = ghostty_config_new();
                 if (newCfg) {
                     ghostty_config_load_default_files(newCfg);
                     ghostty_config_finalize(newCfg);
                 }
-                if (!mwLocal || !newCfg) {
-                    if (newCfg) ghostty_config_free(newCfg);
-                    return 0;
-                }
-                mwLocal->DispatcherQueue().TryEnqueue([mwLocal, newCfg]() {
-                    ghostty_app_update_config(
-                        mwLocal->m_ghosttyApp->Handle(), newCfg);
-                    mwLocal->m_ghosttyApp->ReplaceConfig(newCfg);
-                });
+                if (!newCfg) return 0;
+
+                bool queued = c->dispatcher && c->dispatcher.TryEnqueue(
+                    [weak = c->window, newCfg]() {
+                        auto self = weak.get();
+                        if (!self) {
+                            ghostty_config_free(newCfg);
+                            return;
+                        }
+                        ghostty_app_update_config(
+                            self->m_ghosttyApp->Handle(), newCfg);
+                        self->m_ghosttyApp->ReplaceConfig(newCfg);
+                    });
+                if (!queued) ghostty_config_free(newCfg);
                 return 0;
             }, ctx, 0, nullptr);
         if (hThread) CloseHandle(hThread); else delete ctx;
