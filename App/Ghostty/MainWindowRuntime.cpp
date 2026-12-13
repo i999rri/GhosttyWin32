@@ -181,12 +181,16 @@ void MainWindowRuntime::OnCloseSurface(void* paneIdUserdata)
     // the owning window is a lookup rather than "assume the only
     // window." Dispatch the UI mutation to the next UI tick so it
     // happens off the renderer thread.
+    //
+    // The window is held weakly: it can close between the queueing and
+    // the tick, and a closing window's own surfaces report their exit
+    // after it is gone.
     if (!m_host.isReady()) return;
     PaneId id = PaneId::FromUserdata(paneIdUserdata);
     auto* window = m_host.findWindowByPaneId(id);
     if (!window) return;
-    window->DispatcherQueue().TryEnqueue([window, id]() {
-        window->CloseSurfaceByPaneId(id);
+    window->DispatcherQueue().TryEnqueue([weak = window->get_weak(), id]() {
+        if (auto self = weak.get()) self->CloseSurfaceByPaneId(id);
     });
 }
 
