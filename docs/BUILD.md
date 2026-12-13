@@ -11,17 +11,17 @@ Two builds, in this order: `zig` produces the libghostty DLL, then MSBuild produ
 
 ## 1. Prerequisites
 
-- Visual Studio 2022 (17.10 or newer) with **Desktop development with C++** and **Universal Windows Platform development**
+- Visual Studio 2026 with **Desktop development with C++** and **Universal Windows Platform development**. The projects use its `v145` toolset, which Visual Studio 2022 does not have
 - Windows SDK 10.0.22621.0 or newer
-- Zig 0.16.0
+- Zig 0.17.1. Its clang has to be 22 or newer: the STL in recent Visual Studio refuses an older clang (`STL1000`), and zig compiles the fork's C++ against those headers
 - Windows App SDK — comes in through the projects' NuGet packages
 
 <details>
 <summary>日本語</summary>
 
-- Visual Studio 2022 (17.10 以降)。**C++ によるデスクトップ開発** と **ユニバーサル Windows プラットフォーム開発** のワークロード
+- Visual Studio 2026。**C++ によるデスクトップ開発** と **ユニバーサル Windows プラットフォーム開発** のワークロード。プロジェクトは VS 2026 の `v145` ツールセットを使っていて、Visual Studio 2022 には無い
 - Windows SDK 10.0.22621.0 以降
-- Zig 0.16.0
+- Zig 0.17.1。同梱の clang が 22 以上である必要がある。最近の Visual Studio の STL は古い clang を拒否し (`STL1000`)、zig は fork の C++ をそのヘッダでコンパイルするから
 - Windows App SDK — プロジェクトの NuGet パッケージ経由で入る
 
 </details>
@@ -41,7 +41,7 @@ cd external/ghostty
 zig build -Doptimize=ReleaseSafe -Drenderer=directx
 ```
 
-`-Drenderer=directx` has to be there, because without it you get the OpenGL backend: that is what the fork defaults to on Windows, and not what this app links against. Zig has to be 0.16.0 or newer, which the fork's `build.zig.zon` declares as its minimum. The result is `external/ghostty/zig-out/lib/ghostty-internal.dll`, which `App/App.vcxproj` deploys as `ghostty.dll`, together with the import library beside it. Both the app and the tests read the C API from `external/ghostty/include`, so the submodule pin is the single source of truth for the header and the binary at once.
+`-Drenderer=directx` has to be there, because without it you get the OpenGL backend: that is what the fork defaults to on Windows, and not what this app links against. Zig has to be 0.17.0 or newer, which the fork's `build.zig.zon` declares as its minimum. The result is `external/ghostty/zig-out/lib/ghostty-internal.dll`, which `App/App.vcxproj` deploys as `ghostty.dll`, together with the import library beside it. Both the app and the tests read the C API from `external/ghostty/include`, so the submodule pin is the single source of truth for the header and the binary at once.
 
 **After the pin moves**, this step is required and `git submodule update --init` is not the way to take it: it re-clones and leaves a tree that rebuilds from scratch. Check the recorded commit out instead, then build.
 
@@ -66,7 +66,7 @@ cd external/ghostty
 zig build -Doptimize=ReleaseSafe -Drenderer=directx
 ```
 
-`-Drenderer=directx` は省略できない。なぜなら省くと OpenGL のバックエンドができるからで、それは fork が Windows で既定にしているものであって、このアプリがリンクする相手ではない。Zig は 0.16.0 以上でなければならない。fork の `build.zig.zon` がそれを最小として宣言している。できるのは `external/ghostty/zig-out/lib/ghostty-internal.dll` で、`App/App.vcxproj` がこれを `ghostty.dll` としてデプロイする。import ライブラリも隣に出る。アプリとテストはどちらも C API を `external/ghostty/include` から読むので、ヘッダとバイナリの出どころが submodule の pin 1 つに揃う。
+`-Drenderer=directx` は省略できない。なぜなら省くと OpenGL のバックエンドができるからで、それは fork が Windows で既定にしているものであって、このアプリがリンクする相手ではない。Zig は 0.17.0 以上でなければならない。fork の `build.zig.zon` がそれを最小として宣言している。できるのは `external/ghostty/zig-out/lib/ghostty-internal.dll` で、`App/App.vcxproj` がこれを `ghostty.dll` としてデプロイする。import ライブラリも隣に出る。アプリとテストはどちらも C API を `external/ghostty/include` から読むので、ヘッダとバイナリの出どころが submodule の pin 1 つに揃う。
 
 **pin が動いたあと**はこの step が必須で、そのときに `git submodule update --init` を使ってはいけない。再 clone になり、ゼロからビルドし直す tree が残る。記録されているコミットを checkout してからビルドする。
 
