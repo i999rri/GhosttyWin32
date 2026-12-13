@@ -1,0 +1,79 @@
+name: Runner image announcements
+
+# The Windows runners change under us: windows-latest and even
+# windows-2025 moved to a Visual Studio whose STL refused the clang the
+# fork builds with, and every Windows build failed for a month before a
+# PR noticed. actions/runner-images announces those changes ahead of
+# time, labelled Announcement and "OS: Windows". This opens an issue
+# here for each one, once, so a change is read before it lands.
+on:
+  schedule:
+    # Mondays, early UTC. A weekly look is enough: announcements come
+    # weeks before the change.
+    - cron: '17 0 * * 1'
+  workflow_dispatch: {}
+
+permissions:
+  issues: write
+
+concurrency:
+  group: runner-image-announcements
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: runner-images
+      # Announcements older than this are not looked at. Wider than the
+      # schedule so a skipped week still catches up.
+      WINDOW_DAYS: '30'
+    steps:
+      - name: Open an issue for each new Windows announcement
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          gh label create "$LABEL" --color ededed --force \
+            --description "A change to the GitHub-hosted runner images" >/dev/null
+
+          # Issues already opened carry the announcement's reference in
+          # their body; that is how a second run knows to skip one.
+          known=$(gh issue list --label "$LABEL" --state all --limit 1000 \
+            --json body --jq '.[].body' \
+            | grep -oE 'actions/runner-images#[0-9]+' | sort -u || true)
+
+          since=$(date -u -d "$WINDOW_DAYS days ago" +%Y-%m-%d)
+          gh issue list --repo actions/runner-images \
+            --label Announcement --label "OS: Windows" --state all \
+            --search "created:>=$since" --limit 100 \
+            --json number,title,url > announcements.json
+
+          # Titles and URLs are other people's text. They are only ever
+          # passed as arguments or written to a file, never evaluated.
+          jq -c 'sort_by(.number) | .[]' announcements.json | while read -r row; do
+            number=$(jq -r '.number' <<<"$row")
+            ref="actions/runner-images#$number"
+            if grep -qxF "$ref" <<<"$known"; then
+              echo "already open: $ref"
+              continue
+            fi
+
+            title=$(jq -r '.title' <<<"$row")
+            url=$(jq -r '.url' <<<"$row")
+            body=$(mktemp)
+            # The backticks are Markdown for the issue, not substitutions.
+            # shellcheck disable=SC2016
+            {
+              printf '%s announced a change to the GitHub-hosted Windows runners:\n\n' "$ref"
+              printf '> %s\n>\n> %s\n\n' "$title" "$url"
+              printf 'Check whether it affects the `runs-on` labels or the toolchain in `ci.yml`, `dev-build.yml` and `release.yml`, and close this once it is handled or does not apply.\n\n'
+              printf '<details><summary>日本語</summary>\n\n'
+              printf 'GitHub のホストランナー (Windows) の変更が告知されました。`ci.yml`、`dev-build.yml`、`release.yml` の `runs-on` やツールチェーンに影響するかを確認し、対応したか関係ないと分かったら閉じてください。\n\n'
+              printf '</details>\n'
+            } > "$body"
+
+            gh issue create --label "$LABEL" --title "Runner image: $title" --body-file "$body"
+          done
